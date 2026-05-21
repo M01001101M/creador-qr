@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generador de QR Personalizado</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .contenedor {
+            width: 100%;
+            max-width: 450px;
+            background-color: #fff;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+        }
+
+        h2 {
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 25px;
+            border-bottom: 2px solid #673AB7;
+            padding-bottom: 10px;
+        }
+
+        .seccion {
+            margin-bottom: 15px;
+            padding: 15px;
+            border: 1px solid #eee;
+            border-radius: 10px;
+        }
+
+        .seccion-titulo {
+            font-weight: bold;
+            color: #673AB7;
+            margin-bottom: 12px;
+            display: block;
+        }
+
+        label {
+            display: block;
+            font-size: 14px;
+            margin-bottom: 8px;
+            color: #666;
+        }
+
+        input[type="text"], input[type="file"] {
+            width: 100%;
+            margin-bottom: 12px;
+            padding: 8px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            box-sizing: border-box;
+        }
+
+        .fila-colores {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 10px;
+        }
+
+        .campo-color {
+            flex: 1;
+        }
+
+        input[type="color"] {
+            width: 100%;
+            height: 35px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            cursor: pointer;
+            background: none;
+            padding: 0;
+        }
+
+        button {
+            width: 100%;
+            height: 45px;
+            background-color: #673AB7;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: 0.3s;
+            margin-bottom: 10px;
+        }
+
+        button:hover {
+            background-color: #512DA8;
+        }
+
+        .btn-descargar {
+            background-color: #2ecc71;
+        }
+
+        .btn-descargar:hover {
+            background-color: #27ae60;
+        }
+
+        #qrcode-container {
+            margin-top: 20px;
+            padding: 15px;
+            background-color: #f9f9f9;
+            border-radius: 10px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            min-height: 220px;
+            border: 1px dashed #ccc;
+        }
+
+        /* Ocultamos el div temporal donde qrcode.js genera su salida por defecto */
+        #qrcode-raw {
+            display: none;
+        }
+
+        canvas {
+            max-width: 100%;
+            height: auto;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+            background-color: #fff;
+        }
+
+        .instrucciones {
+            font-size: 12px;
+            color: #888;
+            text-align: center;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="contenedor">
+    <h2>Generador de QR Personalizado</h2>
+
+    <div class="seccion">
+        <span class="seccion-titulo">1. Contenido del Código</span>
+        <label>Enlace o Texto:</label>
+        <input type="text" id="url-input" placeholder="https://ejemplo.com">
+    </div>
+
+    <div class="seccion">
+        <span class="seccion-titulo">2. Personalización Visual</span>
+        
+        <div class="fila-colores">
+            <div class="campo-color">
+                <label>Color QR:</label>
+                <input type="color" id="color-dark" value="#000000">
+            </div>
+            <div class="campo-color">
+                <label>Color Fondo:</label>
+                <input type="color" id="color-light" value="#ffffff">
+            </div>
+        </div>
+
+        <label>Agregar Logo Central (PNG recomendado):</label>
+        <input type="file" id="logo-input" accept="image/*">
+    </div>
+
+    <button type="button" onclick="procesarQR()">Generar Código QR</button>
+    <button type="button" id="btn-download" class="btn-descargar" style="display: none;" onclick="descargarQR()">Descargar QR</button>
+
+    <div id="qrcode-container">
+        <span id="placeholder-text" style="color: #bbb; font-size: 14px;">El QR personalizado aparecerá aquí</span>
+        <canvas id="canvas-final" style="display: none;"></canvas>
+    </div>
+    
+    <div id="qrcode-raw"></div>
+    
+    <p class="instrucciones">Sube un logo con fondo transparente para un acabado más profesional.</p>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+<script>
+    function procesarQR() {
+        const linkInput = document.getElementById("url-input").value;
+        const colorDark = document.getElementById("color-dark").value;
+        const colorLight = document.getElementById("color-light").value;
+        const logoInput = document.getElementById("logo-input");
+        
+        const rawContainer = document.getElementById("qrcode-raw");
+        const canvasFinal = document.getElementById("canvas-final");
+        const placeholder = document.getElementById("placeholder-text");
+        const btnDownload = document.getElementById("btn-download");
+
+        if (!linkInput.trim()) {
+            alert("Por favor, ingresa un contenido para el QR");
+            return;
+        }
+
+        // 1. Limpiar el contenedor temporal oculto
+        rawContainer.innerHTML = "";
+
+        // 2. Generar el QR base usando la librería en el contenedor oculto
+        // Aumentamos el tamaño base a 400x400 para que al descargar tenga muy buena calidad
+        const qrBase = new QRCode(rawContainer, {
+            text: linkInput,
+            width: 400,
+            height: 400,
+            colorDark: colorDark,
+            colorLight: colorLight,
+            correctLevel: QRCode.CorrectLevel.H // Clave: Nivel Alto permite tapar el 30% con el logo
+        });
+
+        // Esperar un instante mínimo a que la librería dibuje el QR interno
+        setTimeout(() => {
+            // Obtener el canvas que generó automáticamente la librería
+            const canvasBase = rawContainer.querySelector("canvas");
+            if (!canvasBase) return;
+
+            // Configurar nuestro canvas visible con el mismo tamaño
+            canvasFinal.width = 400;
+            canvasFinal.height = 400;
+            const ctx = canvasFinal.getContext("2d");
+
+            // Dibujar el QR original en nuestro canvas limpio
+            ctx.drawImage(canvasBase, 0, 0);
+
+            // 3. Verificar si el usuario subió un logo
+            if (logoInput.files && logoInput.files[0]) {
+                const lector = new FileReader();
+                
+                lector.onload = function(evento) {
+                    const imgLogo = new Image();
+                    imgLogo.onload = function() {
+                        
+                        // Definimos el tamaño del logo (un 22% del tamaño total es súper seguro)
+                        const tamanoLogo = 400 * 0.22; 
+                        const centro = (400 - tamanoLogo) / 2;
+
+                        // Dibujar un fondo liso detrás del logo para limpiar los módulos del QR
+                        // Usamos el color de fondo seleccionado por el usuario
+                        ctx.fillStyle = colorLight;
+                        ctx.fillRect(centro - 4, centro - 4, tamanoLogo + 8, tamanoLogo + 8);
+
+                        // Estampar el logo justo en el centro
+                        ctx.drawImage(imgLogo, centro, centro, tamanoLogo, tamanoLogo);
+
+                        // Mostrar el resultado final
+                        mostrarResultado();
+                    };
+                    imgLogo.src = evento.target.result;
+                };
+                lector.readAsDataURL(logoInput.files[0]);
+            } else {
+                // Si no hay logo, mostramos el QR de colores directo
+                mostrarResultado();
+            }
+        }, 50);
+
+        function mostrarResultado() {
+            placeholder.style.display = "none";
+            canvasFinal.style.display = "block";
+            btnDownload.style.display = "block";
+        }
+    }
+
+    function descargarQR() {
+        const canvas = document.getElementById("canvas-final");
+        // Convertir el lienzo a un enlace de descarga de imagen
+        const enlace = document.createElement("a");
+        enlace.download = "codigo-qr-personalizado.png";
+        enlace.href = canvas.toDataURL("image/png");
+        enlace.click();
+    }
+</script>
+
+</body>
+</html>
